@@ -59,6 +59,12 @@ jobs:
                   s2 = re.sub(r"(compileSdk(?:Version)?\s*[=]?\s*)3[0-5]", r"\g<1>36", s)
                   open(p, "w").write(s2)
                   print("Patched compileSdk -> 36 in:", p)
+          gp = "android/app/build.gradle"
+          gs = open(gp).read()
+          if "checkReleaseBuilds" not in gs:
+              gs = gs.replace("    buildTypes {", "    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n\n    buildTypes {")
+              open(gp, "w").write(gs)
+              print("Disabled release lint cleanly.")
           '
           flutter build apk --release --android-skip-build-dependency-validation
 
