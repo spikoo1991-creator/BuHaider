@@ -44,32 +44,22 @@ jobs:
             rm -f android/settings.gradle android/build.gradle
             cp /tmp/buhaider_scaffold/android/settings.gradle.kts android/
             cp /tmp/buhaider_scaffold/android/build.gradle.kts android/
-            cat << 'EOF' >> android/build.gradle.kts
-
-          subprojects {
-              plugins.withId("com.android.library") {
-                  extensions.configure<com.android.build.gradle.LibraryExtension> {
-                      compileSdk = 36
-                  }
-              }
-          }
-          EOF
           else
             cp /tmp/buhaider_scaffold/android/settings.gradle android/
             cp /tmp/buhaider_scaffold/android/build.gradle android/
-            cat << 'EOF' >> android/build.gradle
-
-          subprojects {
-              plugins.withId("com.android.library") {
-                  android {
-                      compileSdk 36
-                  }
-              }
-          }
-          EOF
           fi
           chmod +x android/gradlew
           flutter pub get
+          python3 -c '
+          import glob, os, re
+          roots = [os.path.expanduser("~/.pub-cache"), "/home/runner/.pub-cache", "/root/.pub-cache"]
+          for r in set(roots):
+              for p in glob.glob(r + "/hosted/*/file_picker*/android/build.gradle*"):
+                  s = open(p).read()
+                  s2 = re.sub(r"(compileSdk(?:Version)?\s*[=]?\s*)3[0-5]", r"\g<1>36", s)
+                  open(p, "w").write(s2)
+                  print("Patched compileSdk -> 36 in:", p)
+          '
           flutter build apk --release --android-skip-build-dependency-validation
 
       - name: Upload BuHaider-APK
