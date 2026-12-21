@@ -1,0 +1,60 @@
+name: Build BuHaider APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Align Android Gradle scaffold & build APK
+        run: |
+          if [ -f pubspec.yaml ]; then
+            WORKDIR="."
+          else
+            ZIP_FILE="$(ls -1 *.zip | head -n 1)"
+            unzip -o "$ZIP_FILE" -d project
+            WORKDIR="project"
+          fi
+          cd "$WORKDIR"
+          sed -i 's/intl: \^0.19.0/intl: ^0.20.3/g' pubspec.yaml
+          flutter create --platforms=android --org com.buhaider --project-name buhaider /tmp/buhaider_scaffold
+          cp /tmp/buhaider_scaffold/android/gradlew android/gradlew
+          cp /tmp/buhaider_scaffold/android/gradlew.bat android/gradlew.bat
+          rm -rf android/gradle
+          cp -r /tmp/buhaider_scaffold/android/gradle android/gradle
+          cp /tmp/buhaider_scaffold/android/gradle.properties android/gradle.properties
+          if [ -f /tmp/buhaider_scaffold/android/settings.gradle.kts ]; then
+            rm -f android/settings.gradle android/build.gradle
+            cp /tmp/buhaider_scaffold/android/settings.gradle.kts android/
+            cp /tmp/buhaider_scaffold/android/build.gradle.kts android/
+          else
+            cp /tmp/buhaider_scaffold/android/settings.gradle android/
+            cp /tmp/buhaider_scaffold/android/build.gradle android/
+          fi
+          chmod +x android/gradlew
+          flutter pub get
+          flutter build apk --release --android-skip-build-dependency-validation
+
+      - name: Upload BuHaider-APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BuHaider-APK
+          path: "**/build/app/outputs/flutter-apk/app-release.apk"
+          retention-days: 30
